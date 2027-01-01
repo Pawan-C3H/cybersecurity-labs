@@ -57,6 +57,8 @@ The page also exposed server paths, environment variables, loaded modules and co
 
 The `/dav/` directory was accessible.
 
+### 5.1 HTTP OPTIONS and PROPFIND
+
 An HTTP OPTIONS request returned:
 
 - DAV classes: 1 and 2
@@ -68,9 +70,65 @@ An unauthenticated PROPFIND request with `Depth: 1` returned:
 - Directory metadata for `/dav/`
 - Supported exclusive and shared write locks
 
-No files or subdirectories were listed in the response.
+### 5.2 Unauthenticated File Upload
 
-**Finding:** Unauthenticated WebDAV metadata access is confirmed. The ability to upload, modify, move or delete files was not tested.
+**Command:**
+
+```bash
+curl -i -X PUT --data-binary "WebDAV security assessment test" http://192.168.59.129/dav/webdav-test.txt
+```
+
+**Result:**
+
+```text
+HTTP/1.1 201 Created
+Resource /dav/webdav-test.txt has been created.
+```
+
+The server accepted the PUT request without authentication and created the test file.
+
+### 5.3 File Retrieval
+
+**Command:**
+
+```bash
+curl -i http://192.168.59.129/dav/webdav-test.txt
+```
+
+**Result:**
+
+```text
+HTTP/1.1 200 OK
+Content-Type: text/plain
+
+WebDAV security assessment test
+```
+
+The uploaded file was successfully retrieved without authentication.
+
+### 5.4 File Deletion
+
+**Command:**
+
+```bash
+curl -i -X DELETE http://192.168.59.129/dav/webdav-test.txt
+```
+
+**Result:**
+
+```text
+HTTP/1.1 204 No Content
+```
+
+The test file was successfully deleted.
+
+### 5.5 Assessment
+
+Unauthenticated PUT, GET and DELETE operations were successfully demonstrated.
+
+**Finding:** Unauthenticated WebDAV file upload, retrieval and deletion.
+
+The test file was removed after validation. Remote code execution was not tested or established.
 
 ## 6. phpMyAdmin Assessment
 
@@ -114,28 +172,34 @@ Automated scan results are not proof that an application is free from vulnerabil
 | PHP configuration disclosure | Confirmed |
 | WebDAV enabled | Confirmed |
 | Unauthenticated WebDAV metadata access | Confirmed |
-| Dangerous WebDAV methods advertised | Confirmed |
-| Unauthenticated file modification or deletion | Not tested |
+| Unauthenticated WebDAV file upload | Confirmed |
+| Unauthenticated WebDAV file retrieval | Confirmed |
+| Unauthenticated WebDAV file deletion | Confirmed |
 | phpMyAdmin publicly accessible | Confirmed |
 | HTTPS unavailable on port 443 | Confirmed |
 | Possible CSRF | Unverified |
 | Stored XSS | Not detected by automated test |
+| Remote code execution through WebDAV | Not tested |
 
 ## 10. Recommendations
 
 1. Upgrade Apache and PHP to supported versions.
 2. Remove publicly accessible `phpinfo.php` pages.
 3. Disable WebDAV if it is not required.
-4. Restrict WebDAV methods and require authentication.
-5. Restrict access to phpMyAdmin through authentication and network controls.
-6. Configure HTTPS and redirect HTTP traffic to HTTPS.
-7. Configure appropriate HTTP security headers.
-8. Investigate CSRF findings through manual application testing.
+4. Require authentication for all WebDAV operations.
+5. Restrict WebDAV methods and directory permissions.
+6. Restrict access to phpMyAdmin through authentication and network controls.
+7. Configure HTTPS and redirect HTTP traffic to HTTPS.
+8. Configure appropriate HTTP security headers.
+9. Investigate CSRF findings through manual application testing.
+10. Monitor WebDAV activity for unauthorized file creation, modification and deletion.
 
 ## 11. Conclusion
 
-The HTTP service on Metasploitable 2 exposes outdated software versions, detailed PHP configuration information and an accessible phpMyAdmin interface. WebDAV is enabled and permits unauthenticated retrieval of directory metadata.
+The HTTP service on Metasploitable 2 exposes outdated software versions, detailed PHP configuration information and an accessible phpMyAdmin interface.
 
-The assessment identified several security weaknesses, but did not establish unauthenticated file modification, authentication bypass, CSRF or XSS exploitability.
+The WebDAV assessment confirmed unauthenticated directory metadata access and successful file upload, retrieval and deletion. A harmless test file was uploaded, retrieved and subsequently removed.
 
-All testing was conducted against an intentionally vulnerable machine inside an isolated VMware host-only network.
+These results demonstrate that the exposed WebDAV directory permits unauthorized file operations without authentication. Remote code execution was not established.
+
+All testing was conducted against an intentionally vulnerable machine inside an isolated VMware host-only network (VMnet1).
